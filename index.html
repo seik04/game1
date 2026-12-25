@@ -1,0 +1,2012 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>수련회 AI 방탈출 · 달란트 탐험 미션</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(180deg, #eef2ff 0%, #f8fafc 45%, #f1f5f9 100%);
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card-shadow {
+      box-shadow: 0 10px 30px -10px rgba(30, 41, 59, 0.08), 0 2px 6px -1px rgba(30, 41, 59, 0.04);
+    }
+    .lock-screen-glow {
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(148, 163, 184, 0.15);
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+    .keypad-btn:active {
+      transform: scale(0.94);
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-800">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Main App Shell (Mobile-First Centered Container) -->
+  <div id="app" class="max-w-md mx-auto px-4 py-5 pb-16 min-h-screen flex flex-col">
+    <!-- Rendered dynamically by JS -->
+  </div>
+
+  <!-- Electronic Keypad / Passcode Modal (for Station Talent Clear Code) -->
+  <div id="lock-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div id="lock-modal-card" class="w-full max-w-sm bg-slate-900 text-white rounded-3xl border border-slate-700/80 shadow-2xl overflow-hidden animate-fade-up">
+      <div class="px-5 py-4 bg-slate-800/80 border-b border-slate-700/70 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">TALENT LOCK</span>
+          <span id="lock-modal-title" class="text-sm font-bold text-slate-100">현장 통과코드 입력</span>
+        </div>
+        <button type="button" id="close-lock-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700 transition" aria-label="닫기">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5">
+        <p id="lock-modal-desc" class="text-xs text-slate-300 mb-3 leading-relaxed">
+          현장 임원 또는 QR 미션을 완료하고 받은 <span class="text-amber-300 font-semibold">통과코드</span>를 입력해 달란트를 획득하세요.
+        </p>
+
+        <!-- LED Display -->
+        <div id="lock-display-box" class="bg-slate-950 rounded-2xl p-4 mb-4 lock-screen-glow">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] tracking-widest uppercase font-semibold text-slate-400">TALENT LOCK SYSTEM</span>
+            <div class="flex items-center gap-1.5">
+              <span id="lock-led" class="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]"></span>
+              <span id="lock-led-text" class="text-[10px] font-semibold text-rose-400">LOCKED</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-center min-h-[44px]">
+            <span id="lock-input-display" class="text-2xl font-mono font-extrabold tracking-[0.28em] text-emerald-400"></span>
+            <span class="w-2.5 h-6 bg-emerald-400/80 ml-1 animate-pulse rounded-sm"></span>
+          </div>
+          <p id="lock-error-msg" class="text-[11px] text-rose-400 text-center mt-1.5 min-h-[16px]"></p>
+        </div>
+
+        <!-- Numeric Keypad (also supports keyboard / text toggle) -->
+        <div id="lock-keypad-grid" class="grid grid-cols-3 gap-2 mb-3">
+          <!-- Keys 1-9, CLR, 0, BS rendered via JS -->
+        </div>
+
+        <!-- Optional Text Input for Alphanumeric Codes -->
+        <div class="mb-3">
+          <input id="lock-text-input" type="text" autocomplete="off" placeholder="영문/한글 코드인 경우 직접 입력..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition" />
+        </div>
+
+        <button type="button" id="lock-unlock-btn"
+          class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm tracking-wide transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20">
+          <i data-lucide="unlock" class="w-4 h-4"></i>
+          <span>UNLOCK · 달란트 획득하기</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Officer PIN Modal -->
+  <div id="pin-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-xs bg-white rounded-3xl p-6 card-shadow animate-fade-up">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="pin-modal-title" class="font-bold text-slate-900 text-base">운영진 인증</h3>
+            <p class="text-[11px] text-slate-500">임원 전용 비밀번호를 입력하세요.</p>
+          </div>
+        </div>
+        <button type="button" id="close-pin-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="운영진 PIN 입력"
+        class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-center text-lg font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-3" />
+      <p id="pin-error" class="text-xs text-rose-500 text-center mb-3 min-h-[16px]"></p>
+      <button type="button" id="pin-submit-btn"
+        class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">
+        확인
+      </button>
+    </div>
+  </div>
+
+  <!-- Confirm Modal (Replaces browser confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-xs bg-white rounded-3xl p-6 card-shadow animate-fade-up">
+      <h3 id="confirm-title" class="font-bold text-slate-900 text-base mb-2">확인</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mb-5 leading-relaxed"></p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" id="confirm-cancel-btn" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">취소</button>
+        <button type="button" id="confirm-ok-btn" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       [1] 수련회 AI 방탈출 핵심 설정 & 5개 퀴즈 데이터
+       - 나중에 5개의 실제 수수께끼/장소/현장미션/통과코드를 말씀해 주시면
+         아래 DEFAULT_CONFIG의 missions 배열만 그대로 교체하면 즉시 반영됩니다!
+       ========================================================================= */
+    /*__CONFIG_START__*/
+    const DEFAULT_CONFIG = {
+      eventTitle: "2026 교회 수련회 달란트 방탈출",
+      eventSubtitle: "5개의 수수께끼를 풀고 현장 미션을 완수해 모든 달란트를 모아라!",
+      finalLocation: "본당 (최종 집결지)",
+      finalInstruction: "달란트 5개를 모두 모았습니다! 지금 즉시 최종 집결지로 이동해 임원에게 이 화면을 보여주고 순위를 확정하세요.",
+      officerPin: "2330",
+      membersPerTeam: 5,
+      firebaseDbUrl: "https://game-b48c2-default-rtdb.asia-southeast1.firebasedatabase.app",
+      eventRoomId: "retreat2026",
+
+      // 5개 조 기본 설정 (각 조마다 5개 미션의 방문 순서를 다르게 순환 배치해 동선 겹침 방지)
+      teams: [
+        { id: "team1", name: "1조", code: "A101K", order: [0, 1, 2, 3, 4] },
+        { id: "team2", name: "2조", code: "B202M", order: [1, 2, 3, 4, 0] },
+        { id: "team3", name: "3조", code: "C303P", order: [2, 3, 4, 0, 1] },
+        { id: "team4", name: "4조", code: "D404S", order: [3, 4, 0, 1, 2] },
+        { id: "team5", name: "5조", code: "E505W", order: [4, 0, 1, 2, 3] }
+      ],
+
+      // ★ 5개의 수수께끼 + 이동 장소 + 현장 미션 + 달란트 통과코드 (현재는 테스트용 예시)
+      missions: [
+        {
+          id: 1,
+          badge: "QUIZ 01",
+          title: "[예시 1] 첫 번째 수수께끼",
+          riddle: "여기에 1번 수수께끼 문제가 들어갑니다.\n(테스트용 문제: 낮에는 감추고 밤에는 빛나는 하늘의 보석은?)",
+          hint: "테스트 힌트: '별'을 입력해 보세요.",
+          answers: ["별", "star"],
+          locationName: "1번 장소 (예: 2층 소예배실)",
+          locationDetail: "문 앞 QR 코드를 스캔하거나 담당 임원에게 조 이름을 말하세요.",
+          fieldMission: "현장 미션: 임원이 진행하는 '마크 빌드배틀' 또는 지정 게임을 클리어하고 통과코드를 받으세요!",
+          passcode: "101",
+          talentName: "지혜의 달란트"
+        },
+        {
+          id: 2,
+          badge: "QUIZ 02",
+          title: "[예시 2] 두 번째 수수께끼",
+          riddle: "여기에 2번 수수께끼 문제가 들어갑니다.\n(테스트용 문제: 입은 없지만 온 교회 사람들의 소리를 울려 퍼지게 하는 곳은?)",
+          hint: "테스트 힌트: '방송실'을 입력해 보세요.",
+          answers: ["방송실", "음향실"],
+          locationName: "2번 장소 (예: 1층 카페테리아)",
+          locationDetail: "테이블 위 QR을 확인하거나 대기 중인 임원에게 미션을 받으세요.",
+          fieldMission: "현장 미션: '탁구공 바운스 컵 골인' 미션을 성공하고 달란트 코드를 획득하세요!",
+          passcode: "202",
+          talentName: "용기의 달란트"
+        },
+        {
+          id: 3,
+          badge: "QUIZ 03",
+          title: "[예시 3] 세 번째 수수께끼",
+          riddle: "여기에 3번 수수께끼 문제가 들어갑니다.\n(테스트용 문제: 모두가 모여 밥을 나누며 교제하는 수련회 최고의 인기 장소는?)",
+          hint: "테스트 힌트: '식당'을 입력해 보세요.",
+          answers: ["식당", "친교실"],
+          locationName: "3번 장소 (예: 지하 친교실)",
+          locationDetail: "입구 오른쪽에 서 있는 임원에게 도착을 알리세요.",
+          fieldMission: "현장 미션: '고무줄·실 협동 종이컵 피라미드'를 완성하고 통과코드를 받으세요!",
+          passcode: "303",
+          talentName: "협동의 달란트"
+        },
+        {
+          id: 4,
+          badge: "QUIZ 04",
+          title: "[예시 4] 네 번째 수수께끼",
+          riddle: "여기에 4번 수수께끼 문제가 들어갑니다.\n(테스트용 문제: 다섯 개의 빵과 두 마리의 물고기를 부르는 네 글자 말은?)",
+          hint: "테스트 힌트: '오병이어'를 입력해 보세요.",
+          answers: ["오병이어"],
+          locationName: "4번 장소 (예: 3층 세미나실)",
+          locationDetail: "방 안의 임원 지시에 따라 제한 시간 미션을 수행하세요.",
+          fieldMission: "현장 미션: '릴레이 그림 전달(텔레스트레이션)' 3문제를 통과하고 코드를 받으세요!",
+          passcode: "404",
+          talentName: "소통의 달란트"
+        },
+        {
+          id: 5,
+          badge: "QUIZ 05",
+          title: "[예시 5] 다섯 번째 수수께끼",
+          riddle: "여기에 5번 수수께끼 문제가 들어갑니다.\n(테스트용 문제: 아무리 밟아도 소리만 내고, 치면 칠수록 아름다운 화음이 나오는 악기는?)",
+          hint: "테스트 힌트: '피아노'를 입력해 보세요.",
+          answers: ["피아노", "piano"],
+          locationName: "5번 장소 (예: 야외 마당 / 로비)",
+          locationDetail: "마지막 현장 임원 또는 숨겨진 QR을 찾아 미션을 완료하세요.",
+          fieldMission: "현장 미션: '100초 릴레이 미니미션'을 클리어하고 마지막 달란트 코드를 획득하세요!",
+          passcode: "505",
+          talentName: "믿음의 달란트"
+        }
+      ]
+    };
+    /*__CONFIG_END__*/
+
+    /* =========================================================================
+       [2] 앱 상태 관리 (try/catch 기반 안전한 localStorage 동기화)
+       ========================================================================= */
+    const STORAGE_KEY = "retreat_escape_app_v3";
+
+    function generateTeamCode(index) {
+      const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+      const ch1 = letters[index % letters.length];
+      const ch2 = letters[(index * 7 + 3) % letters.length];
+      const num = String((index + 1) * 101).slice(-3);
+      return `${ch1}${num}${ch2}`;
+    }
+
+    function syncTeamsByCount(targetCount) {
+      const count = Math.max(1, Math.min(20, Number(targetCount) || 5));
+      const missionLen = appState.config.missions.length;
+      const existing = appState.config.teams || [];
+      const nextTeams = [];
+      for (let i = 0; i < count; i++) {
+        const order = Array.from({ length: missionLen }, (_, k) => (k + i) % missionLen);
+        if (existing[i]) {
+          nextTeams.push({ ...existing[i], order });
+        } else {
+          nextTeams.push({
+            id: `team${i + 1}`,
+            name: `${i + 1}조`,
+            code: generateTeamCode(i),
+            order
+          });
+        }
+      }
+      appState.config.teams = nextTeams;
+      nextTeams.forEach(t => {
+        if (!appState.progress[t.id]) {
+          appState.progress[t.id] = createInitialTeamProgress([t])[t.id];
+        }
+      });
+    }
+
+    function createInitialTeamProgress(teams) {
+      const progress = {};
+      teams.forEach(t => {
+        progress[t.id] = {
+          startedAt: null,
+          finishedAt: null,
+          confirmedRank: null,
+          confirmedAt: null,
+          currentStep: 0, // 0 ~ 4 (5이면 모두 완료)
+          viewingStep: null, // 과거 완료 단계 열람용
+          failCount: 0,
+          // 각 단계별 상태: { riddleSolved: bool, hintShown: bool, talentEarned: bool, earnedAt: number|null }
+          steps: [0, 1, 2, 3, 4].map(() => ({
+            riddleSolved: false,
+            hintShown: false,
+            talentEarned: false,
+            earnedAt: null
+          }))
+        };
+      });
+      return progress;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.config && parsed.progress) {
+            if (!parsed.config.membersPerTeam) parsed.config.membersPerTeam = 5;
+            return parsed;
+          }
+        }
+      } catch (e) {
+        // Fallback to in-memory state if localStorage is blocked
+      }
+      return {
+        config: JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
+        progress: createInitialTeamProgress(DEFAULT_CONFIG.teams)
+      };
+    }
+
+    let appState = loadState();
+    if (!appState.presence) appState.presence = {};
+    if (typeof appState.config.firebaseDbUrl !== "string" || !appState.config.firebaseDbUrl.trim()) appState.config.firebaseDbUrl = DEFAULT_CONFIG.firebaseDbUrl;
+    if (!appState.config.eventRoomId) appState.config.eventRoomId = "retreat2026";
+
+    let currentView = "home"; // "home" | "team" | "finish_ops" | "admin"
+    let activeTeamId = null;
+    let pendingPinTarget = null;
+    let pendingConfirmCallback = null;
+    let lockCurrentValue = "";
+    let lockTargetStepIndex = null;
+
+    // 기기(탭) 고유 ID 생성
+    function getDeviceId() {
+      try {
+        let id = sessionStorage.getItem("retreat_device_id");
+        if (!id) {
+          id = "dev_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+          sessionStorage.setItem("retreat_device_id", id);
+        }
+        return id;
+      } catch (e) {
+        return "dev_" + Math.random().toString(36).slice(2, 10);
+      }
+    }
+    const DEVICE_ID = getDeviceId();
+    const PRESENCE_TTL_MS = 35000; // 35초 무응답 시 자동 만료
+    let syncStatus = appState.config.firebaseDbUrl ? "syncing" : "local"; // "local" | "syncing" | "connected" | "error"
+    let syncErrorText = "";
+    let lastSyncTimeText = "";
+    let syncPollTimer = null;
+    let heartbeatTimer = null;
+    let lastRemoteHash = "";
+    let writeGeneration = 0;
+    let inFlightWrites = 0;
+    let serverTimeOffsetMs = 0; // 서버 시간과 기기 시간 오차 보정
+
+    let syncChannel = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        syncChannel = new BroadcastChannel("retreat_escape_sync_v3");
+        syncChannel.onmessage = (ev) => {
+          if (ev.data && ev.data.type === "state_updated" && ev.data.sender !== DEVICE_ID) {
+            const latest = loadState();
+            applyIncomingState(latest, true);
+          }
+        };
+      }
+    } catch (e) {
+      syncChannel = null;
+    }
+
+    function extractFirebaseDbUrl(rawInput) {
+      const text = String(rawInput || "").trim();
+      if (!text) return "";
+      const dbMatch = text.match(/databaseURL\s*[:=]\s*["'`](https:\/\/[^"'`\s]+)["'`]/i);
+      if (dbMatch && dbMatch[1]) {
+        return dbMatch[1].replace(/\/+$/, "");
+      }
+      const urlMatch = text.match(/(https:\/\/[a-zA-Z0-9.-]+(?:firebaseio\.com|firebasedatabase\.app)[^\s"'`]*)/i);
+      if (urlMatch && urlMatch[1]) {
+        return urlMatch[1].replace(/\/+$/, "");
+      }
+      if (text.startsWith("https://")) {
+        return text.replace(/\/+$/, "");
+      }
+      return "";
+    }
+
+    function applyUrlQueryServerParams() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const dbParam = params.get("db");
+        const roomParam = params.get("room");
+        if (dbParam) {
+          const parsedUrl = extractFirebaseDbUrl(dbParam);
+          if (parsedUrl) {
+            appState.config.firebaseDbUrl = parsedUrl;
+            if (roomParam) {
+              appState.config.eventRoomId = roomParam.replace(/[^a-zA-Z0-9_-]/g, "") || "retreat2026";
+            }
+            syncStatus = "syncing";
+            saveState({ skipCloud: true });
+          }
+        }
+      } catch (e) {}
+    }
+    applyUrlQueryServerParams();
+
+    function copyTextSafe(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopy(text));
+      }
+      return Promise.resolve(fallbackCopy(text));
+    }
+
+    function fallbackCopy(text) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function buildShareableSyncUrl() {
+      const db = extractFirebaseDbUrl(appState.config.firebaseDbUrl);
+      const room = getCleanRoomId();
+      const baseUrl = window.location.origin && window.location.origin !== "null"
+        ? `${window.location.origin}${window.location.pathname}`
+        : "https://본인아이디.github.io/저장소명/";
+      if (!db) return baseUrl;
+      return `${baseUrl}?db=${encodeURIComponent(db)}&room=${encodeURIComponent(room)}`;
+    }
+
+    function getCleanRoomId() {
+      return (appState.config.eventRoomId || "retreat2026").replace(/[^a-zA-Z0-9_-]/g, "") || "retreat2026";
+    }
+
+    function getCleanFirebaseBase() {
+      const raw = extractFirebaseDbUrl(appState.config.firebaseDbUrl);
+      if (!raw || !raw.startsWith("https://")) return "";
+      return `${raw}/retreat_escape/${getCleanRoomId()}`;
+    }
+
+    function getServerNow() {
+      return Date.now() + serverTimeOffsetMs;
+    }
+
+    function getActiveMemberCount(teamId, excludeSelf = false) {
+      const map = (appState.presence && appState.presence[teamId]) || {};
+      const now = getServerNow();
+      let count = 0;
+      Object.keys(map).forEach(devId => {
+        if (excludeSelf && devId === DEVICE_ID) return;
+        const entry = map[devId];
+        if (!entry) return;
+        const ts = typeof entry === "number" ? entry : (entry.ts || entry.lastSeen || 0);
+        if (ts && (now - ts) <= PRESENCE_TTL_MS) {
+          count += 1;
+        }
+      });
+      return count;
+    }
+
+    function normalizeIncomingProgress(teamObj, incomingP) {
+      const base = createInitialTeamProgress([teamObj])[teamObj.id];
+      if (!incomingP || typeof incomingP !== "object") return base;
+      const steps = [0, 1, 2, 3, 4].map(i => {
+        const s = (incomingP.steps && incomingP.steps[i]) || {};
+        return {
+          riddleSolved: Boolean(s.riddleSolved),
+          hintShown: Boolean(s.hintShown),
+          talentEarned: Boolean(s.talentEarned),
+          earnedAt: s.earnedAt || null
+        };
+      });
+      return {
+        startedAt: incomingP.startedAt || null,
+        finishedAt: incomingP.finishedAt || null,
+        confirmedRank: incomingP.confirmedRank || null,
+        confirmedAt: incomingP.confirmedAt || null,
+        currentStep: typeof incomingP.currentStep === "number" ? incomingP.currentStep : 0,
+        viewingStep: null,
+        failCount: typeof incomingP.failCount === "number" ? incomingP.failCount : 0,
+        steps
+      };
+    }
+
+    function saveState(options = {}) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+      if (syncChannel && !options.fromRemote) {
+        try {
+          syncChannel.postMessage({ type: "state_updated", sender: DEVICE_ID });
+        } catch (e) {}
+      }
+      if (!options.skipCloud) {
+        if (options.pushConfig) pushCloudPath("config", appState.config);
+        if (options.pushAllProgress) pushCloudPath("progress", appState.progress);
+        if (options.pushTeamProgress) pushCloudPath(`progress/${options.pushTeamProgress}`, appState.progress[options.pushTeamProgress]);
+      }
+    }
+
+    function formatFirebaseError(err) {
+      const msg = String((err && (err.code || err.message)) || err || "");
+      if (msg.includes("PERMISSION_DENIED") || msg.includes("401") || msg.includes("403")) {
+        return "권한 거부(401): Firebase 규칙(.read/.write)을 true로 게시하세요";
+      }
+      if (msg.includes("404")) {
+        return "DB 주소 오류(404): Realtime Database URL을 확인하세요";
+      }
+      return "서버 연결 오류: 인터넷 상태 또는 Firebase DB 주소를 확인하세요";
+    }
+
+    async function pushCloudPath(subPath, data) {
+      const base = getCleanFirebaseBase();
+      if (!base) return false;
+      writeGeneration += 1;
+      inFlightWrites += 1;
+      try {
+        const res = await fetch(`${base}/${subPath}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        syncStatus = "connected";
+        syncErrorText = "";
+        lastSyncTimeText = formatTime(Date.now());
+        lastRemoteHash = ""; // 다음 폴링에서 최신 서버 스냅샷 재확인
+        return true;
+      } catch (e) {
+        syncStatus = "error";
+        syncErrorText = formatFirebaseError(e);
+        if (currentView !== "admin") renderPreservingInput();
+        return false;
+      } finally {
+        inFlightWrites = Math.max(0, inFlightWrites - 1);
+      }
+    }
+
+    async function deleteCloudPath(subPath, keepalive = false) {
+      const base = getCleanFirebaseBase();
+      if (!base) return;
+      writeGeneration += 1;
+      try {
+        await fetch(`${base}/${subPath}.json`, { method: "DELETE", keepalive });
+        lastRemoteHash = "";
+      } catch (e) {}
+    }
+
+    function updateOwnPresence(teamId) {
+      if (!teamId) return;
+      if (!appState.presence) appState.presence = {};
+      if (!appState.presence[teamId]) appState.presence[teamId] = {};
+      const localNow = getServerNow();
+      appState.presence[teamId][DEVICE_ID] = { ts: localNow };
+      saveState({ skipCloud: true });
+      // Firebase 서버 타임스탬프({ ".sv": "timestamp" })로 저장해 기기 간 시계 오차 원천 차단
+      pushCloudPath(`presence/${teamId}/${DEVICE_ID}`, { ts: { ".sv": "timestamp" } });
+    }
+
+    function leaveOwnPresence(teamId, keepalive = false) {
+      if (!teamId) return;
+      if (appState.presence && appState.presence[teamId]) {
+        delete appState.presence[teamId][DEVICE_ID];
+      }
+      saveState({ skipCloud: true });
+      deleteCloudPath(`presence/${teamId}/${DEVICE_ID}`, keepalive);
+    }
+
+    function applyIncomingState(remote, isLocalBroadcast = false) {
+      if (!remote || typeof remote !== "object") return;
+      let changed = false;
+
+      // 1) 설정 동기화 (관리자 편집 화면에서는 입력 덮어쓰기 방지)
+      if (remote.config && currentView !== "admin") {
+        const incomingCfg = { ...remote.config };
+        if (incomingCfg.teams && !Array.isArray(incomingCfg.teams)) {
+          incomingCfg.teams = Object.values(incomingCfg.teams).filter(Boolean);
+        }
+        if (incomingCfg.missions && !Array.isArray(incomingCfg.missions)) {
+          incomingCfg.missions = Object.values(incomingCfg.missions).filter(Boolean);
+        }
+        if (Array.isArray(incomingCfg.missions)) {
+          incomingCfg.missions = incomingCfg.missions.map(m => ({
+            ...m,
+            answers: Array.isArray(m.answers) ? m.answers : Object.values(m.answers || {}).filter(Boolean)
+          }));
+        }
+        if (Array.isArray(incomingCfg.teams)) {
+          incomingCfg.teams = incomingCfg.teams.map((t, idx) => ({
+            ...t,
+            order: Array.isArray(t.order) ? t.order : [0, 1, 2, 3, 4].map(k => (k + idx) % 5)
+          }));
+        }
+        const mergedConfig = { ...appState.config, ...incomingCfg };
+        if (JSON.stringify(mergedConfig) !== JSON.stringify(appState.config)) {
+          appState.config = mergedConfig;
+          changed = true;
+        }
+      }
+
+      // 2) 진행도 동기화
+      if (remote.progress) {
+        const prevActiveSteps = activeTeamId && appState.progress[activeTeamId]
+          ? JSON.stringify(appState.progress[activeTeamId].steps)
+          : "";
+        appState.config.teams.forEach(t => {
+          const normalized = normalizeIncomingProgress(t, remote.progress[t.id]);
+          const localP = appState.progress[t.id];
+          const keepViewing = localP ? localP.viewingStep : null;
+          normalized.viewingStep = keepViewing;
+          if (!localP || JSON.stringify(normalized) !== JSON.stringify(localP)) {
+            appState.progress[t.id] = normalized;
+            changed = true;
+          }
+        });
+        const nextActiveSteps = activeTeamId && appState.progress[activeTeamId]
+          ? JSON.stringify(appState.progress[activeTeamId].steps)
+          : "";
+        if (activeTeamId && prevActiveSteps && nextActiveSteps && prevActiveSteps !== nextActiveSteps) {
+          showToast("팀원이 실시간으로 진행 상태를 업데이트했습니다!", "info");
+        }
+      }
+
+      // 3) 실시간 접속 인원(presence) 동기화 (서버 타임스탬프로 오차 보정)
+      const nextPresence = (remote.presence && typeof remote.presence === "object") ? remote.presence : {};
+      // 내 기기가 서버에 기록된 타임스탬프로 서버-클라이언트 시계 오차 자동 보정
+      if (activeTeamId && nextPresence[activeTeamId] && nextPresence[activeTeamId][DEVICE_ID]) {
+        const mySrvTs = nextPresence[activeTeamId][DEVICE_ID].ts;
+        if (typeof mySrvTs === "number") {
+          serverTimeOffsetMs = mySrvTs - Date.now();
+        }
+      }
+      if (JSON.stringify(nextPresence) !== JSON.stringify(appState.presence || {})) {
+        appState.presence = nextPresence;
+        changed = true;
+      }
+
+      if (changed) {
+        saveState({ skipCloud: true, fromRemote: true });
+        if (currentView !== "admin") {
+          renderPreservingInput();
+        }
+      }
+    }
+
+    function renderPreservingInput() {
+      const activeEl = document.activeElement;
+      const activeId = activeEl && activeEl.id ? activeEl.id : null;
+      const activeVal = activeEl && typeof activeEl.value === "string" ? activeEl.value : null;
+      render();
+      if (activeId) {
+        const restored = document.getElementById(activeId);
+        if (restored && typeof activeVal === "string") {
+          restored.value = activeVal;
+          restored.focus();
+        }
+      }
+    }
+
+    async function pollCloudState() {
+      const base = getCleanFirebaseBase();
+      if (!base) {
+        syncStatus = "local";
+        return;
+      }
+      if (inFlightWrites > 0) return; // 쓰기 중에는 이전 상태 덮어쓰기 방지
+      const reqGen = writeGeneration;
+      try {
+        const res = await fetch(`${base}.json?_t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const srvDateHdr = res.headers.get("date");
+        if (srvDateHdr) {
+          const parsedSrv = Date.parse(srvDateHdr);
+          if (!isNaN(parsedSrv)) serverTimeOffsetMs = parsedSrv - Date.now();
+        }
+        const data = await res.json();
+        if (reqGen !== writeGeneration || inFlightWrites > 0) return;
+
+        const prevStatus = syncStatus;
+        syncStatus = "connected";
+        syncErrorText = "";
+        lastSyncTimeText = formatTime(Date.now());
+
+        if (data === null) {
+          await pushCloudPath("config", appState.config);
+          await pushCloudPath("progress", appState.progress);
+        } else {
+          const hash = JSON.stringify(data);
+          if (hash !== lastRemoteHash) {
+            lastRemoteHash = hash;
+            applyIncomingState(data, false);
+          }
+        }
+        if (prevStatus !== "connected" && currentView !== "admin") {
+          renderPreservingInput();
+        } else {
+          const timeBadge = document.getElementById("live-sync-time");
+          if (timeBadge) timeBadge.textContent = lastSyncTimeText;
+        }
+      } catch (e) {
+        const prevErr = syncErrorText;
+        syncStatus = "error";
+        syncErrorText = formatFirebaseError(e);
+        if (prevErr !== syncErrorText && currentView !== "admin") {
+          renderPreservingInput();
+        }
+      }
+    }
+
+    function startSyncLoops() {
+      if (syncPollTimer) clearInterval(syncPollTimer);
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+
+      const dbUrl = extractFirebaseDbUrl(appState.config.firebaseDbUrl);
+      if (!dbUrl) {
+        syncStatus = "local";
+        return;
+      }
+
+      syncStatus = "syncing";
+      pollCloudState();
+
+      // 1초마다 실시간 동기화
+      syncPollTimer = setInterval(() => {
+        if (getCleanFirebaseBase()) {
+          pollCloudState();
+        }
+      }, 1000);
+
+      // 4초마다 접속 상태 유지 (Heartbeat)
+      heartbeatTimer = setInterval(() => {
+        if (currentView === "team" && activeTeamId) {
+          updateOwnPresence(activeTeamId);
+        }
+      }, 4000);
+    }
+
+    /* =========================================================================
+       [3] 유틸리티 (토스트, 시간 포맷, 정규화)
+       ========================================================================= */
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const styles = {
+        success: "bg-emerald-600 text-white",
+        error: "bg-rose-600 text-white",
+        warning: "bg-amber-500 text-slate-950",
+        info: "bg-slate-900 text-white"
+      };
+      toast.className = `${styles[type] || styles.info} px-4 py-3 rounded-2xl shadow-xl text-sm font-semibold flex items-center justify-center gap-2 pointer-events-auto animate-fade-up`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transition = "opacity 0.25s ease";
+        setTimeout(() => toast.remove(), 260);
+      }, 2400);
+    }
+
+    function normalizeText(str) {
+      return String(str || "").trim().toLowerCase().replace(/\s+/g, "");
+    }
+
+    function formatTime(ts) {
+      if (!ts) return "-";
+      const d = new Date(ts);
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      const ss = String(d.getSeconds()).padStart(2, "0");
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    function formatDuration(startTs, endTs) {
+      if (!startTs || !endTs) return "-";
+      const diffSec = Math.max(0, Math.floor((endTs - startTs) / 1000));
+      const m = Math.floor(diffSec / 60);
+      const s = diffSec % 60;
+      return `${m}분 ${s}초`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function triggerConfetti() {
+      if (typeof confetti === "function") {
+        confetti({
+          particleCount: 70,
+          spread: 65,
+          origin: { y: 0.6 }
+        });
+      }
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById("confirm-title").textContent = title;
+      document.getElementById("confirm-message").textContent = message;
+      pendingConfirmCallback = onConfirm;
+      const modal = document.getElementById("confirm-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeConfirm() {
+      const modal = document.getElementById("confirm-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      pendingConfirmCallback = null;
+    }
+
+    /* =========================================================================
+       [4] 메인 렌더링 라우터
+       ========================================================================= */
+    function render() {
+      const root = document.getElementById("app");
+      if (currentView === "home") {
+        root.innerHTML = renderHomeView();
+        bindHomeEvents();
+      } else if (currentView === "team") {
+        root.innerHTML = renderTeamView();
+        bindTeamEvents();
+      } else if (currentView === "finish_ops") {
+        root.innerHTML = renderFinishOpsView();
+        bindFinishOpsEvents();
+      } else if (currentView === "admin") {
+        root.innerHTML = renderAdminView();
+        bindAdminEvents();
+      }
+      if (window.lucide && typeof window.lucide.createIcons === "function") {
+        window.lucide.createIcons();
+      }
+    }
+
+    /* =========================================================================
+       [5] 화면 1: 홈 (팀 코드 입장 + 5조 빠른 선택 + 운영진 메뉴)
+       ========================================================================= */
+    function renderHomeView() {
+      const cfg = appState.config;
+      const maxMembers = cfg.membersPerTeam || 5;
+      const teamChips = cfg.teams.map(t => {
+        const prog = appState.progress[t.id] || createInitialTeamProgress([t])[t.id];
+        const earned = prog.steps.filter(s => s.talentEarned).length;
+        const liveMembers = getActiveMemberCount(t.id, false);
+        const isFull = liveMembers >= maxMembers;
+        const memberBadge = `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${isFull ? 'bg-rose-100 text-rose-600' : 'bg-indigo-50 text-indigo-600'}">${liveMembers}/${maxMembers}명</span>`;
+        const doneBadge = earned === 5
+          ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-700 font-bold">완료</span>`
+          : `<span class="text-[11px] text-slate-400 font-mono">★${earned}/5</span>`;
+        return `
+          <button type="button" data-team-code="${escapeHtml(t.code)}"
+            class="team-chip px-3 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 transition flex items-center gap-1.5">
+            <span>${escapeHtml(t.name)}</span>
+            <span class="text-indigo-600 font-mono font-bold">(${escapeHtml(t.code)})</span>
+            ${memberBadge}
+            ${doneBadge}
+          </button>
+        `;
+      }).join("");
+
+      const syncBadgeHtml = syncStatus === "connected"
+        ? `<div class="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>실시간 동기화 연결됨 · <span id="live-sync-time" class="font-mono">${lastSyncTimeText || "연결 중"}</span> · v3.1</span></div>`
+        : syncStatus === "syncing"
+          ? `<div class="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-700"><span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span><span>행사 서버와 실시간 동기화 연결 중...</span></div>`
+          : syncStatus === "error"
+            ? `<div class="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700"><span class="w-2 h-2 rounded-full bg-rose-500"></span><span>${escapeHtml(syncErrorText || '서버 연결 오류 · 관리자 확인')}</span></div>`
+            : `<div class="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-[11px] font-semibold text-amber-800"><span class="w-2 h-2 rounded-full bg-amber-400"></span><span>로컬 모드 · 다기기 실시간 동기화는 관리자에서 서버 연결</span></div>`;
+
+      return `
+        <div class="space-y-4 animate-fade-up">
+          <!-- 상단 헤더 카드 -->
+          <div class="bg-white rounded-3xl p-6 card-shadow border border-white/80 text-center relative overflow-hidden">
+            <div class="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-indigo-50/80 pointer-events-none"></div>
+            <div class="w-14 h-14 mx-auto mb-3.5 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25">
+              <i data-lucide="compass" class="w-7 h-7"></i>
+            </div>
+            <p class="text-[11px] font-bold tracking-widest uppercase text-indigo-600 mb-1">RETREAT ESCAPE PLATFORM</p>
+            <h1 class="text-xl font-extrabold text-slate-900 tracking-tight mb-2">${escapeHtml(cfg.eventTitle)}</h1>
+            <p class="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">${escapeHtml(cfg.eventSubtitle)}</p>
+            ${syncBadgeHtml}
+            <div class="mt-2 flex items-center justify-center gap-3">
+              <button type="button" id="home-force-sync-btn" class="text-[11px] font-semibold text-emerald-600 hover:text-emerald-800 underline underline-offset-2">
+                서버에서 즉시 불러오기
+              </button>
+              <span class="text-slate-300 text-[10px]">|</span>
+              <button type="button" id="home-server-setup-btn" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 underline underline-offset-2">
+                Firebase 서버 설정 변경
+              </button>
+            </div>
+          </div>
+
+          <!-- 참가팀 입장 카드 -->
+          <div class="bg-white rounded-3xl p-5 card-shadow border border-white/80">
+            <div class="flex items-center gap-2 mb-3.5">
+              <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <i data-lucide="users" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">참가팀 입장</h2>
+                <p class="text-[11px] text-slate-500">배정받은 5자리 팀 코드를 입력하거나 아래 조를 터치하세요.</p>
+              </div>
+            </div>
+
+            <form id="team-login-form" class="space-y-3">
+              <input id="team-code-input" type="text" maxlength="8" autocomplete="off"
+                placeholder="팀 방 코드 입력 (예: A101K)"
+                class="w-full px-4 py-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-center text-base font-mono font-bold uppercase tracking-widest text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+              <button type="submit"
+                class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2">
+                <span>팀 방 입장하기</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </form>
+
+            <div class="mt-4 pt-4 border-t border-slate-100">
+              <p class="text-[11px] font-semibold text-slate-400 mb-2.5">개설된 팀 목록 · 총 ${cfg.teams.length}개 조 (조당 ${cfg.membersPerTeam || 5}명 · 터치 시 자동 입력)</p>
+              <div class="flex flex-wrap gap-2">
+                ${teamChips}
+              </div>
+            </div>
+          </div>
+
+          <!-- 운영진 전용 메뉴 카드 -->
+          <div class="bg-white rounded-3xl p-5 card-shadow border border-white/80">
+            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-3">운영진 전용 메뉴</p>
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button" id="open-finish-ops-btn"
+                class="p-3.5 rounded-2xl bg-amber-50 hover:bg-amber-100/80 border border-amber-200/80 text-left transition group">
+                <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center mb-2 shadow-sm group-hover:scale-105 transition">
+                  <i data-lucide="flag" class="w-4 h-4"></i>
+                </div>
+                <p class="text-xs font-extrabold text-slate-900">최종 도착 운영</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">실시간 순위 · 도착 확인</p>
+              </button>
+
+              <button type="button" id="open-admin-btn"
+                class="p-3.5 rounded-2xl bg-purple-50 hover:bg-purple-100/80 border border-purple-200/80 text-left transition group">
+                <div class="w-9 h-9 rounded-xl bg-purple-600 text-white flex items-center justify-center mb-2 shadow-sm group-hover:scale-105 transition">
+                  <i data-lucide="shield" class="w-4 h-4"></i>
+                </div>
+                <p class="text-xs font-extrabold text-slate-900">총괄 관리자</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">퀴즈 5개 편집 · 초기화</p>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindHomeEvents() {
+      const codeInput = document.getElementById("team-code-input");
+      document.querySelectorAll(".team-chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          codeInput.value = btn.getAttribute("data-team-code");
+          codeInput.focus();
+        });
+      });
+
+      document.getElementById("team-login-form").addEventListener("submit", e => {
+        e.preventDefault();
+        const inputVal = normalizeText(codeInput.value);
+        const found = appState.config.teams.find(t => normalizeText(t.code) === inputVal || normalizeText(t.name) === inputVal);
+        if (!found) {
+          showToast("일치하는 팀 코드를 찾을 수 없습니다.", "error");
+          return;
+        }
+        const maxMembers = appState.config.membersPerTeam || 5;
+        const otherActive = getActiveMemberCount(found.id, true);
+        if (otherActive >= maxMembers) {
+          showToast(`${found.name} 정원(${maxMembers}명)이 가득 찼습니다!`, "error");
+          return;
+        }
+        activeTeamId = found.id;
+        if (!appState.progress[activeTeamId]) {
+          appState.progress[activeTeamId] = createInitialTeamProgress([found])[activeTeamId];
+        }
+        const prog = appState.progress[activeTeamId];
+        if (!prog.startedAt) {
+          prog.startedAt = Date.now();
+          saveState({ pushTeamProgress: activeTeamId });
+        }
+        prog.viewingStep = null;
+        updateOwnPresence(activeTeamId);
+        currentView = "team";
+        render();
+        showToast(`${found.name} 방에 입장했습니다! (현재 ${getActiveMemberCount(activeTeamId)}/${maxMembers}명)`, "success");
+      });
+
+      document.getElementById("open-finish-ops-btn").addEventListener("click", () => {
+        openPinModal("finish_ops", "최종 도착 운영 인증");
+      });
+
+      document.getElementById("open-admin-btn").addEventListener("click", () => {
+        openPinModal("admin", "총괄 관리자 인증");
+      });
+
+      const homeServerBtn = document.getElementById("home-server-setup-btn");
+      if (homeServerBtn) {
+        homeServerBtn.addEventListener("click", () => {
+          openPinModal("admin", "Firebase 서버 설정 (관리자 인증)");
+        });
+      }
+
+      const homeSyncBtn = document.getElementById("home-force-sync-btn");
+      if (homeSyncBtn) {
+        homeSyncBtn.addEventListener("click", async () => {
+          lastRemoteHash = "";
+          showToast("Firebase 서버에서 최신 데이터를 불러오는 중...", "info");
+          await pollCloudState();
+          if (syncStatus === "connected") {
+            render();
+            showToast(`동기화 완료! (${appState.config.missions[0].title})`, "success");
+          } else {
+            showToast(syncErrorText || "서버 연결에 실패했습니다.", "error");
+          }
+        });
+      }
+    }
+
+    /* =========================================================================
+       [6] 화면 2: 참가팀 방 (진행도 + 수수께끼 → 장소/현장미션 → 달란트 획득)
+       ========================================================================= */
+    function renderTeamView() {
+      const team = appState.config.teams.find(t => t.id === activeTeamId);
+      const prog = appState.progress[activeTeamId];
+      const earnedCount = prog.steps.filter(s => s.talentEarned).length;
+      const isAllComplete = earnedCount === 5;
+      const isViewingPast = prog.viewingStep !== null;
+      const displayStep = isViewingPast ? prog.viewingStep : Math.min(prog.currentStep, 4);
+
+      // 5칸 세그먼트 진행 바
+      const segments = [0, 1, 2, 3, 4].map(idx => {
+        const st = prog.steps[idx];
+        let barColor = "bg-slate-200";
+        if (st.talentEarned) barColor = "bg-emerald-500";
+        else if (idx === prog.currentStep && !isAllComplete) barColor = "bg-indigo-500";
+        return `<div class="h-2.5 flex-1 rounded-full ${barColor} transition-all duration-300"></div>`;
+      }).join("");
+
+      // 수집한 달란트 5개 칩 (클릭 시 해당 단계 열람)
+      const talentSlots = [0, 1, 2, 3, 4].map(idx => {
+        const mIdx = team.order[idx];
+        const mission = appState.config.missions[mIdx];
+        const st = prog.steps[idx];
+        if (st.talentEarned) {
+          const activeRing = isViewingPast && prog.viewingStep === idx ? "ring-2 ring-indigo-500" : "";
+          return `
+            <button type="button" data-review-step="${idx}"
+              class="review-step-btn flex flex-col items-center justify-center p-2 rounded-2xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition ${activeRing}">
+              <span class="text-[10px] font-bold text-emerald-700">${idx + 1}단계</span>
+              <span class="text-base font-extrabold text-emerald-600 my-0.5">★</span>
+              <span class="text-[10px] font-mono font-bold text-slate-600">${escapeHtml(mission.passcode)}</span>
+            </button>
+          `;
+        }
+        return `
+          <div class="flex flex-col items-center justify-center p-2 rounded-2xl bg-slate-50 border border-slate-200/80 opacity-70">
+            <span class="text-[10px] font-semibold text-slate-400">${idx + 1}단계</span>
+            <span class="text-base text-slate-300 my-0.5">☆</span>
+            <span class="text-[10px] text-slate-400">미획득</span>
+          </div>
+        `;
+      }).join("");
+
+      // 본문 카드: 모든 단계 완료 & 열람 모드가 아닌 경우 -> 최종 집결지 카드
+      let mainCardHtml = "";
+      if (isAllComplete && !isViewingPast) {
+        const rankText = prog.confirmedRank ? `${prog.confirmedRank}등 확정!` : "최종 도착 대기 중";
+        mainCardHtml = `
+          <div class="bg-white rounded-3xl p-6 card-shadow border-2 border-amber-400 relative overflow-hidden">
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">ALL CLEAR · 5/5 달란트</span>
+              <span class="text-xs font-bold text-emerald-600">${rankText}</span>
+            </div>
+            <h2 class="text-lg font-extrabold text-slate-900 mb-1.5">축하합니다! 모든 달란트를 모았습니다</h2>
+            <p class="text-xs text-slate-600 leading-relaxed mb-4">${escapeHtml(appState.config.finalInstruction)}</p>
+
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 mb-4">
+              <p class="text-[11px] font-bold text-amber-700 uppercase tracking-wider mb-1">최종 집결지</p>
+              <p class="text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+                <i data-lucide="map-pin" class="w-4 h-4 text-amber-600"></i>
+                <span>${escapeHtml(appState.config.finalLocation)}</span>
+              </p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 text-center">
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                <p class="text-[11px] text-slate-400 font-semibold">완료 시각</p>
+                <p class="text-sm font-mono font-bold text-slate-800 mt-0.5">${formatTime(prog.finishedAt)}</p>
+              </div>
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                <p class="text-[11px] text-slate-400 font-semibold">총 소요 시간</p>
+                <p class="text-sm font-bold text-indigo-600 mt-0.5">${formatDuration(prog.startedAt, prog.finishedAt)}</p>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        // 진행 중 또는 과거 완료 단계 열람 카드
+        const mIdx = team.order[displayStep];
+        const mission = appState.config.missions[mIdx];
+        const st = prog.steps[displayStep];
+
+        const reviewBanner = isViewingPast ? `
+          <div class="mb-3 p-3 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-amber-800">${displayStep + 1}단계 완료 기록 열람 중</span>
+            <button type="button" id="return-current-step-btn" class="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-bold hover:bg-amber-600 transition">
+              현재 단계로 복귀
+            </button>
+          </div>
+        ` : "";
+
+        // Step A: 수수께끼 영역
+        const riddleSection = !st.riddleSolved ? `
+          <div class="mt-4 space-y-3">
+            ${st.hintShown ? `
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900 flex items-start gap-2">
+                <i data-lucide="lightbulb" class="w-4 h-4 text-amber-500 shrink-0 mt-0.5"></i>
+                <span>${escapeHtml(mission.hint)}</span>
+              </div>
+            ` : `
+              <button type="button" id="show-hint-btn" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1">
+                <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i>
+                <span>힌트 보기</span>
+              </button>
+            `}
+
+            <form id="riddle-answer-form" class="flex gap-2">
+              <input id="riddle-answer-input" type="text" autocomplete="off" placeholder="수수께끼 정답을 입력하세요"
+                class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+              <button type="submit"
+                class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shrink-0 transition shadow-sm">
+                정답 확인
+              </button>
+            </form>
+          </div>
+        ` : `
+          <!-- 수수께끼 해결 완료 배지 -->
+          <div class="mt-3 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-xs font-bold text-emerald-700">
+            <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+            <span>수수께끼 정답 확인 완료! 아래 장소로 이동하세요.</span>
+          </div>
+        `;
+
+        // Step B: 장소 이동 & 현장 미션 + 달란트 통과코드 영역 (수수께끼 풀면 공개)
+        const locationAndMissionSection = st.riddleSolved ? `
+          <div class="mt-4 pt-4 border-t border-slate-100 space-y-3 animate-fade-up">
+            <div class="p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200/80">
+              <div class="flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 uppercase tracking-wider mb-1">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                <span>이동할 장소</span>
+              </div>
+              <p class="text-base font-extrabold text-slate-900">${escapeHtml(mission.locationName)}</p>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">${escapeHtml(mission.locationDetail)}</p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <div class="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                <i data-lucide="qr-code" class="w-3.5 h-3.5 text-slate-600"></i>
+                <span>현장 미션 & 달란트 획득</span>
+              </div>
+              <p class="text-xs text-slate-700 leading-relaxed">${escapeHtml(mission.fieldMission)}</p>
+            </div>
+
+            ${st.talentEarned ? `
+              <div class="p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between">
+                <div>
+                  <p class="text-[10px] text-amber-300 font-bold tracking-wider uppercase">획득한 달란트</p>
+                  <p class="text-sm font-extrabold mt-0.5">★ ${escapeHtml(mission.talentName)}</p>
+                </div>
+                <div class="text-right">
+                  <p class="text-[10px] text-slate-400">통과코드</p>
+                  <p class="text-base font-mono font-extrabold text-emerald-400">${escapeHtml(mission.passcode)}</p>
+                </div>
+              </div>
+            ` : `
+              <button type="button" id="open-passcode-modal-btn" data-step="${displayStep}"
+                class="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-sm transition flex items-center justify-center gap-2 shadow-lg">
+                <i data-lucide="lock" class="w-4 h-4 text-amber-400"></i>
+                <span>현장 통과코드 입력하고 달란트 받기</span>
+              </button>
+            `}
+          </div>
+        ` : "";
+
+        mainCardHtml = `
+          ${reviewBanner}
+          <div class="bg-white rounded-3xl p-5 card-shadow border border-white/80">
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-extrabold tracking-wide">
+                STEP ${displayStep + 1} / 5 · ${escapeHtml(mission.badge)}
+              </span>
+              <span class="text-[11px] font-semibold text-amber-600 flex items-center gap-1">
+                <i data-lucide="award" class="w-3.5 h-3.5"></i>
+                <span>${escapeHtml(mission.talentName)}</span>
+              </span>
+            </div>
+
+            <h2 class="text-base font-extrabold text-slate-900 mb-2.5">${escapeHtml(mission.title)}</h2>
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-sm text-slate-800 leading-relaxed whitespace-pre-line font-medium">
+              ${escapeHtml(mission.riddle)}
+            </div>
+
+            ${riddleSection}
+            ${locationAndMissionSection}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-4 animate-fade-up">
+          <!-- 상단 팀 바 -->
+          <div class="bg-white rounded-2xl px-4 py-3 card-shadow flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="px-2.5 py-1 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">${escapeHtml(team.name)}</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>${getActiveMemberCount(activeTeamId)}/${appState.config.membersPerTeam || 5}명 접속</span>
+              </span>
+              <span class="text-xs font-mono font-bold text-slate-400">${escapeHtml(team.code)}</span>
+            </div>
+            <button type="button" id="leave-team-btn"
+              class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition flex items-center gap-1">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+              <span>방 나가기</span>
+            </button>
+          </div>
+
+          <!-- 탐험 진행도 카드 -->
+          <div class="bg-white rounded-3xl p-4 card-shadow">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-700">탐험 진행도</span>
+              <span class="text-xs font-extrabold ${isAllComplete ? 'text-emerald-600' : 'text-indigo-600'}">
+                달란트 ${earnedCount} / 5 획득 ${isAllComplete ? '· 최종 이동 중' : ''}
+              </span>
+            </div>
+            <div class="flex gap-1.5 mb-3">
+              ${segments}
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <span>실패 횟수: <strong class="text-slate-600">${prog.failCount}회</strong></span>
+              <button type="button" id="team-reset-btn" class="text-slate-400 hover:text-rose-500 underline">진행 초기화</button>
+            </div>
+          </div>
+
+          <!-- 메인 퀴즈 / 미션 / 완료 카드 -->
+          ${mainCardHtml}
+
+          <!-- 수집한 달란트 현황 카드 -->
+          <div class="bg-white rounded-3xl p-4 card-shadow">
+            <div class="flex items-center justify-between mb-2.5">
+              <p class="text-xs font-bold text-slate-700">수집한 달란트 & 통과코드</p>
+              <span class="text-[10px] text-slate-400">완료된 단계 터치 시 열람</span>
+            </div>
+            <div class="grid grid-cols-5 gap-2">
+              ${talentSlots}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindTeamEvents() {
+      const team = appState.config.teams.find(t => t.id === activeTeamId);
+      const prog = appState.progress[activeTeamId];
+
+      document.getElementById("leave-team-btn").addEventListener("click", () => {
+        leaveOwnPresence(activeTeamId);
+        activeTeamId = null;
+        currentView = "home";
+        render();
+      });
+
+      document.getElementById("team-reset-btn").addEventListener("click", () => {
+        openConfirm("진행 초기화", `${team.name}의 현재 진행 기록을 처음부터 다시 시작할까요?`, () => {
+          appState.progress[activeTeamId] = createInitialTeamProgress([team])[team.id];
+          appState.progress[activeTeamId].startedAt = Date.now();
+          saveState({ pushTeamProgress: activeTeamId });
+          render();
+          showToast(`${team.name} 진행 기록이 초기화되었습니다.`, "info");
+        });
+      });
+
+      const returnBtn = document.getElementById("return-current-step-btn");
+      if (returnBtn) {
+        returnBtn.addEventListener("click", () => {
+          prog.viewingStep = null;
+          render();
+        });
+      }
+
+      document.querySelectorAll(".review-step-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const stepIdx = Number(btn.getAttribute("data-review-step"));
+          prog.viewingStep = stepIdx;
+          render();
+        });
+      });
+
+      const hintBtn = document.getElementById("show-hint-btn");
+      if (hintBtn) {
+        hintBtn.addEventListener("click", () => {
+          const stepIdx = prog.viewingStep !== null ? prog.viewingStep : Math.min(prog.currentStep, 4);
+          prog.steps[stepIdx].hintShown = true;
+          saveState({ pushTeamProgress: activeTeamId });
+          render();
+        });
+      }
+
+      const riddleForm = document.getElementById("riddle-answer-form");
+      if (riddleForm) {
+        riddleForm.addEventListener("submit", e => {
+          e.preventDefault();
+          const stepIdx = Math.min(prog.currentStep, 4);
+          const mIdx = team.order[stepIdx];
+          const mission = appState.config.missions[mIdx];
+          const input = document.getElementById("riddle-answer-input");
+          const val = normalizeText(input.value);
+
+          if (!val) {
+            showToast("정답을 입력해 주세요.", "warning");
+            return;
+          }
+
+          const isMatch = mission.answers.some(ans => normalizeText(ans) === val);
+          if (isMatch) {
+            prog.steps[stepIdx].riddleSolved = true;
+            saveState({ pushTeamProgress: activeTeamId });
+            render();
+            showToast("정답입니다! 이동할 장소가 공개되었습니다.", "success");
+          } else {
+            prog.failCount += 1;
+            saveState({ pushTeamProgress: activeTeamId });
+            input.classList.add("animate-shake", "border-rose-400");
+            setTimeout(() => input.classList.remove("animate-shake", "border-rose-400"), 400);
+            showToast("오답입니다! 다시 생각해 보세요.", "error");
+          }
+        });
+      }
+
+      const passBtn = document.getElementById("open-passcode-modal-btn");
+      if (passBtn) {
+        passBtn.addEventListener("click", () => {
+          const stepIdx = Number(passBtn.getAttribute("data-step"));
+          openLockModal(stepIdx);
+        });
+      }
+    }
+
+    /* =========================================================================
+       [7] 전자 도어락 모달 (현장 통과코드 입력 -> 달란트 획득)
+       ========================================================================= */
+    function buildKeypad() {
+      const grid = document.getElementById("lock-keypad-grid");
+      const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "CLR", "0", "⌫"];
+      grid.innerHTML = keys.map(k => {
+        const isAction = k === "CLR" || k === "⌫";
+        const cls = isAction
+          ? "bg-slate-800 text-amber-300 hover:bg-slate-700"
+          : "bg-slate-800/90 text-white hover:bg-slate-700";
+        return `
+          <button type="button" data-key="${k}"
+            class="keypad-btn py-3 rounded-xl font-mono font-bold text-base border border-slate-700/80 transition ${cls}">
+            ${k}
+          </button>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".keypad-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const k = btn.getAttribute("data-key");
+          if (k === "CLR") {
+            lockCurrentValue = "";
+          } else if (k === "⌫") {
+            lockCurrentValue = lockCurrentValue.slice(0, -1);
+          } else if (lockCurrentValue.length < 10) {
+            lockCurrentValue += k;
+          }
+          syncLockDisplay();
+        });
+      });
+    }
+
+    function syncLockDisplay() {
+      document.getElementById("lock-input-display").textContent = lockCurrentValue || "----";
+      document.getElementById("lock-text-input").value = lockCurrentValue;
+      document.getElementById("lock-error-msg").textContent = "";
+    }
+
+    function openLockModal(stepIdx) {
+      lockTargetStepIndex = stepIdx;
+      lockCurrentValue = "";
+      const team = appState.config.teams.find(t => t.id === activeTeamId);
+      const mission = appState.config.missions[team.order[stepIdx]];
+      document.getElementById("lock-modal-title").textContent = `${stepIdx + 1}단계 · ${mission.talentName}`;
+      document.getElementById("lock-led").className = "w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]";
+      document.getElementById("lock-led-text").textContent = "LOCKED";
+      document.getElementById("lock-led-text").className = "text-[10px] font-semibold text-rose-400";
+      syncLockDisplay();
+
+      const modal = document.getElementById("lock-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeLockModal() {
+      const modal = document.getElementById("lock-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      lockTargetStepIndex = null;
+      lockCurrentValue = "";
+    }
+
+    function verifyPasscode() {
+      if (lockTargetStepIndex === null || !activeTeamId) return;
+      const team = appState.config.teams.find(t => t.id === activeTeamId);
+      const prog = appState.progress[activeTeamId];
+      const mission = appState.config.missions[team.order[lockTargetStepIndex]];
+
+      const entered = normalizeText(lockCurrentValue);
+      const expected = normalizeText(mission.passcode);
+
+      if (!entered) {
+        document.getElementById("lock-error-msg").textContent = "통과코드를 입력해 주세요.";
+        return;
+      }
+
+      if (entered === expected) {
+        document.getElementById("lock-led").className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)]";
+        document.getElementById("lock-led-text").textContent = "UNLOCKED";
+        document.getElementById("lock-led-text").className = "text-[10px] font-semibold text-emerald-400";
+
+        prog.steps[lockTargetStepIndex].talentEarned = true;
+        prog.steps[lockTargetStepIndex].earnedAt = Date.now();
+
+        const nextStep = prog.steps.findIndex(s => !s.talentEarned);
+        if (nextStep === -1) {
+          prog.currentStep = 5;
+          prog.finishedAt = Date.now();
+        } else {
+          prog.currentStep = nextStep;
+        }
+        saveState({ pushTeamProgress: activeTeamId });
+        triggerConfetti();
+
+        setTimeout(() => {
+          closeLockModal();
+          render();
+          if (prog.currentStep === 5) {
+            showToast("축하합니다! 달란트 5개를 모두 모았습니다!", "success");
+          } else {
+            showToast(`${mission.talentName} 획득! 다음 수수께끼가 열렸습니다.`, "success");
+          }
+        }, 420);
+      } else {
+        prog.failCount += 1;
+        saveState({ pushTeamProgress: activeTeamId });
+        document.getElementById("lock-error-msg").textContent = "코드가 일치하지 않습니다. 임원에게 다시 확인해 주세요.";
+        const box = document.getElementById("lock-display-box");
+        box.classList.add("animate-shake");
+        setTimeout(() => box.classList.remove("animate-shake"), 380);
+      }
+    }
+
+    /* =========================================================================
+       [8] 화면 3: 최종 도착 운영 (실시간 순위 & 도착 확정)
+       ========================================================================= */
+    function renderFinishOpsView() {
+      const teamsWithStatus = appState.config.teams.map(t => {
+        const p = appState.progress[t.id];
+        const earned = p.steps.filter(s => s.talentEarned).length;
+        return { team: t, prog: p, earned };
+      });
+
+      // 정렬: 확정 순위 우선 -> 5개 완료(빠른 순) -> 획득 개수 많은 순
+      teamsWithStatus.sort((a, b) => {
+        if (a.prog.confirmedRank && b.prog.confirmedRank) return a.prog.confirmedRank - b.prog.confirmedRank;
+        if (a.prog.confirmedRank) return -1;
+        if (b.prog.confirmedRank) return 1;
+        if (a.earned !== b.earned) return b.earned - a.earned;
+        if (a.prog.finishedAt && b.prog.finishedAt) return a.prog.finishedAt - b.prog.finishedAt;
+        return 0;
+      });
+
+      const rows = teamsWithStatus.map(({ team, prog, earned }) => {
+        const rankBadge = prog.confirmedRank
+          ? `<span class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold">${prog.confirmedRank}등</span>`
+          : `<span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold">진행중</span>`;
+
+        const actionBtn = prog.confirmedRank
+          ? `<button type="button" data-unconfirm-team="${team.id}" class="unconfirm-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold">취소</button>`
+          : `<button type="button" data-confirm-team="${team.id}" class="confirm-arrival-btn px-3 py-1.5 rounded-xl ${earned === 5 ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700'} text-xs font-bold transition">도착 확정</button>`;
+
+        return `
+          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                ${rankBadge}
+                <span class="font-extrabold text-slate-900 text-sm">${escapeHtml(team.name)}</span>
+                <span class="text-[11px] font-mono text-slate-400">(${escapeHtml(team.code)})</span>
+              </div>
+              <p class="text-xs text-slate-600">
+                접속 <strong class="text-emerald-600">${getActiveMemberCount(team.id)}/${appState.config.membersPerTeam || 5}명</strong> · 달란트 <strong class="text-indigo-600">${earned}/5</strong> · 실패 ${prog.failCount}회
+                ${prog.finishedAt ? ` · 완료 ${formatTime(prog.finishedAt)}` : ''}
+              </p>
+            </div>
+            <div class="shrink-0">${actionBtn}</div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="space-y-4 animate-fade-up">
+          <div class="bg-white rounded-2xl px-4 py-3 card-shadow flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="flag" class="w-4 h-4 text-amber-500"></i>
+              <span class="text-sm font-extrabold text-slate-900">최종 도착 운영 보드</span>
+            </div>
+            <button type="button" id="back-home-from-ops" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">홈으로</button>
+          </div>
+
+          <div class="bg-white rounded-3xl p-5 card-shadow space-y-3">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">${appState.config.teams.length}개 조 실시간 현황 & 순위 확정 (조당 ${appState.config.membersPerTeam || 5}명)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">최종 집결지에 도착한 팀의 '도착 확정'을 누르면 도착 순서대로 등수가 기록됩니다.</p>
+            </div>
+            <div class="space-y-2.5">
+              ${rows}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindFinishOpsEvents() {
+      document.getElementById("back-home-from-ops").addEventListener("click", () => {
+        currentView = "home";
+        render();
+      });
+
+      document.querySelectorAll(".confirm-arrival-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tId = btn.getAttribute("data-confirm-team");
+          const usedRanks = Object.values(appState.progress)
+            .map(p => p.confirmedRank)
+            .filter(Boolean);
+          const nextRank = usedRanks.length > 0 ? Math.max(...usedRanks) + 1 : 1;
+          appState.progress[tId].confirmedRank = nextRank;
+          appState.progress[tId].confirmedAt = Date.now();
+          if (!appState.progress[tId].finishedAt) {
+            appState.progress[tId].finishedAt = Date.now();
+          }
+          saveState({ pushTeamProgress: tId });
+          render();
+          triggerConfetti();
+          showToast(`${nextRank}등 도착이 확정되었습니다!`, "success");
+        });
+      });
+
+      document.querySelectorAll(".unconfirm-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tId = btn.getAttribute("data-unconfirm-team");
+          appState.progress[tId].confirmedRank = null;
+          appState.progress[tId].confirmedAt = null;
+          saveState({ pushTeamProgress: tId });
+          render();
+          showToast("도착 확정이 취소되었습니다.", "info");
+        });
+      });
+    }
+
+    /* =========================================================================
+       [9] 화면 4: 총괄 관리자 (5개 수수께끼 · 장소 · 통과코드 즉시 편집기)
+       ========================================================================= */
+    function renderAdminView() {
+      const cfg = appState.config;
+      const missionEditors = cfg.missions.map((m, idx) => `
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5" data-mission-idx="${idx}">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-extrabold">미션 ${idx + 1}</span>
+            <span class="text-[11px] font-mono text-slate-400">통과코드: ${escapeHtml(m.passcode)}</span>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">제목</label>
+            <input type="text" class="adm-title w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold" value="${escapeHtml(m.title)}" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">수수께끼 문제</label>
+            <textarea rows="3" class="adm-riddle w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">${escapeHtml(m.riddle)}</textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">정답 (쉼표로 복수 입력)</label>
+              <input type="text" class="adm-answers w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs" value="${escapeHtml(m.answers.join(', '))}" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">현장 통과코드</label>
+              <input type="text" class="adm-passcode w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono font-bold" value="${escapeHtml(m.passcode)}" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">힌트 문구</label>
+            <input type="text" class="adm-hint w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs" value="${escapeHtml(m.hint)}" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">이동 장소명</label>
+              <input type="text" class="adm-loc w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs" value="${escapeHtml(m.locationName)}" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">달란트 이름</label>
+              <input type="text" class="adm-talent w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs" value="${escapeHtml(m.talentName)}" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">현장 미션 안내</label>
+            <input type="text" class="adm-field w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs" value="${escapeHtml(m.fieldMission)}" />
+          </div>
+        </div>
+      `).join("");
+
+      return `
+        <div class="space-y-4 animate-fade-up">
+          <div class="bg-white rounded-2xl px-4 py-3 card-shadow flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="shield" class="w-4 h-4 text-purple-600"></i>
+              <span class="text-sm font-extrabold text-slate-900">총괄 관리자 · 퀴즈 편집</span>
+            </div>
+            <button type="button" id="back-home-from-admin" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">홈으로</button>
+          </div>
+
+          <div class="bg-white rounded-3xl p-5 card-shadow space-y-4">
+            <div class="space-y-2.5">
+              <h2 class="text-sm font-extrabold text-slate-900">행사 기본 정보</h2>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">행사 제목</label>
+                <input id="adm-event-title" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" value="${escapeHtml(cfg.eventTitle)}" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 mb-1">최종 집결지</label>
+                <input id="adm-final-loc" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold" value="${escapeHtml(cfg.finalLocation)}" />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">총 조 개수 (1~20조)</label>
+                  <input id="adm-team-count" type="number" min="1" max="20" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" value="${cfg.teams.length}" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">한 조당 인원 (명)</label>
+                  <input id="adm-members-per-team" type="number" min="1" max="50" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" value="${cfg.membersPerTeam || 5}" />
+                </div>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="radio" class="w-4 h-4 text-emerald-600"></i>
+                  <h2 class="text-xs font-extrabold text-emerald-950">다기기 실시간 동기화 서버 (Firebase)</h2>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${syncStatus === 'connected' ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}">
+                  ${syncStatus === 'connected' ? '연결됨' : '미연결'}
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-600 leading-relaxed">
+                다른 스마트폰에서 접속했을 때 <strong>관리자 변경사항 · 조별 접속 인원수 · 문제 진행도</strong>를 실시간으로 공유하려면 무료 Firebase Realtime Database URL을 입력하세요.
+              </p>
+              <div class="space-y-2">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 mb-1">Firebase DB 주소 또는 firebaseConfig 전체 붙여넣기</label>
+                  <textarea id="adm-firebase-url" rows="2" placeholder="https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app (또는 Firebase 설정 코드 전체)"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-[11px] font-mono">${escapeHtml(cfg.firebaseDbUrl || '')}</textarea>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 mb-1">행사 방 ID (영문/숫자)</label>
+                  <input id="adm-room-id" type="text" placeholder="retreat2026"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-[11px] font-mono" value="${escapeHtml(cfg.eventRoomId || 'retreat2026')}" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 gap-2">
+                <button type="button" id="test-firebase-btn"
+                  class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-sm">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  <span>서버 연결 테스트 & 현재 설정 즉시 동기화</span>
+                </button>
+                <button type="button" id="copy-share-link-btn"
+                  class="w-full py-2.5 rounded-xl bg-white hover:bg-emerald-100/60 text-emerald-800 border border-emerald-300 font-bold text-xs transition flex items-center justify-center gap-1.5">
+                  <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                  <span>참가자 자동연결 공유 링크 복사 (?db= 포함)</span>
+                </button>
+              </div>
+              ${syncErrorText ? `<div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700">${escapeHtml(syncErrorText)}</div>` : ''}
+              <div class="p-2.5 rounded-xl bg-white/80 border border-emerald-200/70 text-[10px] text-slate-600 leading-relaxed space-y-1">
+                <p class="font-bold text-emerald-900">실시간 반영이 안 될 때 필수 체크 (Firebase 규칙)</p>
+                <p>Firebase 콘솔 → <strong>Realtime Database → 규칙(Rules)</strong> 탭에서 아래처럼 설정 후 <strong>게시</strong>를 눌러야 다른 기기에서도 읽고 쓸 수 있습니다:</p>
+                <pre class="p-2 rounded-lg bg-slate-900 text-emerald-300 font-mono text-[10px] overflow-x-auto">{ "rules": { ".read": true, ".write": true } }</pre>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200/80 space-y-2.5">
+              <div class="flex items-center gap-2">
+                <i data-lucide="globe" class="w-4 h-4 text-indigo-600"></i>
+                <h2 class="text-xs font-extrabold text-indigo-950">외부 공개 링크 배포 (GitHub Pages · Netlify)</h2>
+              </div>
+              <p class="text-[11px] text-slate-600 leading-relaxed">
+                현재 수정한 퀴즈·조 인원·Firebase 서버 주소가 모두 내장된 <code class="font-mono font-bold text-indigo-700">index.html</code> 파일을 내려받아 GitHub Pages 저장소에 올리면 다른 사람들도 링크로 접속할 수 있습니다.
+              </p>
+              <button type="button" id="export-html-btn"
+                class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-sm">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>배포용 완성본 index.html 다운로드</span>
+              </button>
+            </div>
+
+            <div class="space-y-3 pt-2 border-t border-slate-100">
+              <h2 class="text-sm font-extrabold text-slate-900">5개 수수께끼 · 장소 · 통과코드 설정</h2>
+              ${missionEditors}
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
+              <button type="button" id="save-admin-btn"
+                class="py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition">
+                변경사항 저장
+              </button>
+              <button type="button" id="reset-all-progress-btn"
+                class="py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs transition">
+                전체 팀 진행 초기화
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindAdminEvents() {
+      document.getElementById("back-home-from-admin").addEventListener("click", () => {
+        currentView = "home";
+        render();
+      });
+
+      document.getElementById("save-admin-btn").addEventListener("click", async () => {
+        const saveBtn = document.getElementById("save-admin-btn");
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = "서버에 저장 중...";
+        }
+        appState.config.eventTitle = document.getElementById("adm-event-title").value.trim() || DEFAULT_CONFIG.eventTitle;
+        appState.config.finalLocation = document.getElementById("adm-final-loc").value.trim() || DEFAULT_CONFIG.finalLocation;
+        const newTeamCount = parseInt(document.getElementById("adm-team-count").value, 10);
+        const newMembersPerTeam = parseInt(document.getElementById("adm-members-per-team").value, 10);
+        if (!isNaN(newTeamCount) && newTeamCount >= 1 && newTeamCount <= 20) {
+          syncTeamsByCount(newTeamCount);
+        }
+        if (!isNaN(newMembersPerTeam) && newMembersPerTeam >= 1 && newMembersPerTeam <= 50) {
+          appState.config.membersPerTeam = newMembersPerTeam;
+        }
+        const fbUrlEl = document.getElementById("adm-firebase-url");
+        const roomIdEl = document.getElementById("adm-room-id");
+        if (fbUrlEl) appState.config.firebaseDbUrl = extractFirebaseDbUrl(fbUrlEl.value);
+        if (roomIdEl) appState.config.eventRoomId = roomIdEl.value.trim() || "retreat2026";
+
+        document.querySelectorAll("[data-mission-idx]").forEach(card => {
+          const idx = Number(card.getAttribute("data-mission-idx"));
+          const m = appState.config.missions[idx];
+          m.title = card.querySelector(".adm-title").value.trim() || m.title;
+          m.riddle = card.querySelector(".adm-riddle").value.trim() || m.riddle;
+          const rawAns = card.querySelector(".adm-answers").value.split(",").map(s => s.trim()).filter(Boolean);
+          m.answers = rawAns.length > 0 ? rawAns : m.answers;
+          m.passcode = card.querySelector(".adm-passcode").value.trim() || m.passcode;
+          m.hint = card.querySelector(".adm-hint").value.trim();
+          m.locationName = card.querySelector(".adm-loc").value.trim() || m.locationName;
+          m.talentName = card.querySelector(".adm-talent").value.trim() || m.talentName;
+          m.fieldMission = card.querySelector(".adm-field").value.trim() || m.fieldMission;
+        });
+
+        saveState({ skipCloud: true });
+        if (getCleanFirebaseBase()) {
+          const okCfg = await pushCloudPath("config", appState.config);
+          const okProg = okCfg ? await pushCloudPath("progress", appState.progress) : false;
+          if (okCfg && okProg) {
+            startSyncLoops();
+            showToast("Firebase 서버 저장 완료! 모든 기기에 1초 내 반영됩니다.", "success");
+          } else {
+            showToast("서버 저장 실패: " + (syncErrorText || "네트워크/규칙 확인 필요"), "error");
+          }
+        } else {
+          showToast("로컬 저장 완료! (다기기 동기화는 위 Firebase URL을 연결하세요)", "success");
+        }
+        render();
+      });
+
+      const testFbBtn = document.getElementById("test-firebase-btn");
+      if (testFbBtn) {
+        testFbBtn.addEventListener("click", async () => {
+          const urlVal = extractFirebaseDbUrl(document.getElementById("adm-firebase-url").value);
+          const roomVal = document.getElementById("adm-room-id").value.trim() || "retreat2026";
+          if (!urlVal) {
+            showToast("Firebase Realtime Database URL 또는 firebaseConfig 코드를 입력해 주세요.", "warning");
+            return;
+          }
+          appState.config.firebaseDbUrl = urlVal;
+          appState.config.eventRoomId = roomVal;
+          saveState({ skipCloud: true });
+          showToast("Firebase 서버에 연결 테스트 중...", "info");
+          const ok1 = await pushCloudPath("config", appState.config);
+          const ok2 = ok1 ? await pushCloudPath("progress", appState.progress) : false;
+          if (ok1 && ok2) {
+            startSyncLoops();
+            render();
+            showToast("실시간 서버 연결 및 동기화 성공! 이제 공유 링크를 복사하거나 index.html을 배포하세요.", "success");
+          } else {
+            render();
+            showToast("연결 실패: Firebase DB 주소와 읽기/쓰기 규칙(테스트 모드)을 확인해 주세요.", "error");
+          }
+        });
+      }
+
+      const copyShareBtn = document.getElementById("copy-share-link-btn");
+      if (copyShareBtn) {
+        copyShareBtn.addEventListener("click", async () => {
+          const urlVal = extractFirebaseDbUrl(document.getElementById("adm-firebase-url").value);
+          if (!urlVal) {
+            showToast("먼저 위에 Firebase DB 주소를 입력해 주세요.", "warning");
+            return;
+          }
+          appState.config.firebaseDbUrl = urlVal;
+          appState.config.eventRoomId = document.getElementById("adm-room-id").value.trim() || "retreat2026";
+          const shareUrl = buildShareableSyncUrl();
+          const copied = await copyTextSafe(shareUrl);
+          if (copied) {
+            showToast("참가자 자동연결 링크가 복사되었습니다! 카톡방에 공유해 보세요.", "success");
+          } else {
+            showToast("복사에 실패했습니다. 배포 후 주소 뒤에 ?db=를 붙여 공유해 주세요.", "warning");
+          }
+        });
+      }
+
+      const exportBtn = document.getElementById("export-html-btn");
+      if (exportBtn) {
+        exportBtn.addEventListener("click", () => {
+          // 내보내기 전 현재 입력창의 Firebase URL 및 기본 설정을 최신 반영
+          const fbUrlEl = document.getElementById("adm-firebase-url");
+          const roomIdEl = document.getElementById("adm-room-id");
+          if (fbUrlEl) appState.config.firebaseDbUrl = extractFirebaseDbUrl(fbUrlEl.value) || appState.config.firebaseDbUrl;
+          if (roomIdEl) appState.config.eventRoomId = roomIdEl.value.trim() || "retreat2026";
+          saveState({ pushConfig: true });
+
+          const serializedConfig = JSON.stringify(appState.config, null, 2).replace(/<\//g, "<\\/");
+          const cloneDoc = document.documentElement.cloneNode(true);
+          const appEl = cloneDoc.querySelector("#app");
+          if (appEl) appEl.innerHTML = "";
+          const toastEl = cloneDoc.querySelector("#toast-container");
+          if (toastEl) toastEl.innerHTML = "";
+
+          let outHtml = "<!DOCTYPE html>\n" + cloneDoc.outerHTML;
+          const sMark = "/*__CONFIG_START__*/";
+          const eMark = "/*__CONFIG_END__*/";
+          const sPos = outHtml.indexOf(sMark);
+          const ePos = outHtml.indexOf(eMark);
+          if (sPos !== -1 && ePos !== -1 && ePos > sPos) {
+            outHtml = outHtml.slice(0, sPos) + sMark + "\n    const DEFAULT_CONFIG = " + serializedConfig + ";\n    " + outHtml.slice(ePos);
+          }
+
+          const blob = new Blob([outHtml], { type: "text/html;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "index.html";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Firebase 실시간 서버가 내장된 index.html이 다운로드되었습니다!", "success");
+        });
+      }
+
+      document.getElementById("reset-all-progress-btn").addEventListener("click", () => {
+        openConfirm("전체 팀 초기화", `모든 조(1~${appState.config.teams.length}조)의 진행도와 순위 기록을 초기화할까요?`, () => {
+          appState.progress = createInitialTeamProgress(appState.config.teams);
+          appState.presence = {};
+          saveState({ pushAllProgress: true });
+          deleteCloudPath("presence");
+          showToast("모든 팀의 진행 기록이 초기화되었습니다.", "info");
+        });
+      });
+    }
+
+    /* =========================================================================
+       [10] 운영진 PIN 모달 & 글로벌 리스너 초기화
+       ========================================================================= */
+    function openPinModal(targetView, title) {
+      pendingPinTarget = targetView;
+      document.getElementById("pin-modal-title").textContent = title;
+      document.getElementById("pin-input").value = "";
+      document.getElementById("pin-error").textContent = "";
+      const modal = document.getElementById("pin-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      setTimeout(() => document.getElementById("pin-input").focus(), 60);
+    }
+
+    function closePinModal() {
+      const modal = document.getElementById("pin-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      pendingPinTarget = null;
+    }
+
+    function submitPin() {
+      const val = document.getElementById("pin-input").value.trim();
+      if (val === appState.config.officerPin) {
+        const target = pendingPinTarget;
+        closePinModal();
+        currentView = target;
+        render();
+      } else {
+        document.getElementById("pin-error").textContent = "비밀번호가 올바르지 않습니다.";
+      }
+    }
+
+    // 초기화
+    window.addEventListener("storage", (e) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          applyIncomingState(JSON.parse(e.newValue), true);
+        } catch (err) {}
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && getCleanFirebaseBase()) {
+        pollCloudState();
+        if (currentView === "team" && activeTeamId) {
+          updateOwnPresence(activeTeamId);
+        }
+      }
+    });
+
+    window.addEventListener("pagehide", () => {
+      if (activeTeamId) {
+        leaveOwnPresence(activeTeamId, true);
+      }
+    });
+
+    window.addEventListener("beforeunload", () => {
+      if (activeTeamId) {
+        leaveOwnPresence(activeTeamId, true);
+      }
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      buildKeypad();
+      render();
+      startSyncLoops();
+
+      document.getElementById("close-lock-modal").addEventListener("click", closeLockModal);
+      document.getElementById("lock-unlock-btn").addEventListener("click", verifyPasscode);
+      document.getElementById("lock-text-input").addEventListener("input", e => {
+        lockCurrentValue = e.target.value;
+        document.getElementById("lock-input-display").textContent = lockCurrentValue || "----";
+        document.getElementById("lock-error-msg").textContent = "";
+      });
+      document.getElementById("lock-text-input").addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          verifyPasscode();
+        }
+      });
+
+      document.getElementById("close-pin-modal").addEventListener("click", closePinModal);
+      document.getElementById("pin-submit-btn").addEventListener("click", submitPin);
+      document.getElementById("pin-input").addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitPin();
+        }
+      });
+
+      document.getElementById("confirm-cancel-btn").addEventListener("click", closeConfirm);
+      document.getElementById("confirm-ok-btn").addEventListener("click", () => {
+        const cb = pendingConfirmCallback;
+        closeConfirm();
+        if (typeof cb === "function") cb();
+      });
+    });
+  </script>
+</body>
+</html>
